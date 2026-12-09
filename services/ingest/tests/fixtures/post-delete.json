@@ -1,0 +1,13 @@
+{
+    "$type": "message",
+    "payload": {
+        "$type": "network.bsky.jetstream.subscribeEvents#commit",
+        "did": "did:plc:7e6kocyzb77xkncplrkoojej",
+        "seq": 24664288900,
+        "time": "2026-08-13T06:47:45.000001Z",
+        "operation": "delete",
+        "collection": "app.bsky.feed.post",
+        "rkey": "3msx2efqdxs27",
+        "rev": "3msx2efqjtc28"
+    }
+}
