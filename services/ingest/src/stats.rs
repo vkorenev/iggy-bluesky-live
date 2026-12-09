@@ -52,27 +52,27 @@ impl Stats {
     pub fn take_summary(&mut self, interval: Duration) -> String {
         let commits: u64 = self.commits.values().sum();
         let frames = commits + self.info + self.malformed + self.unknown;
-        let mut parts = vec![format!(
+        let mut summary = format!(
             "{frames} frames, {commits} commits, {} info, {} malformed, {} unknown",
             self.info, self.malformed, self.unknown,
-        )];
+        );
         for ((collection, operation), count) in &self.commits {
             let rate = *count as f64 / interval.as_secs_f64();
-            parts.push(format!("{collection} {operation} {rate:.1}/s"));
+            summary.push_str(&format!("; {collection} {operation} {rate:.1}/s"));
         }
         if let Some(max) = self.lateness_max_ms {
             let mean = self.lateness_sum_ms / i128::from(commits);
-            parts.push(format!("lateness mean {mean} ms, max {max} ms"));
+            summary.push_str(&format!("; lateness mean {mean} ms, max {max} ms"));
         }
         if let Some(seq) = self.last_seq {
-            parts.push(format!("last seq {seq}"));
+            summary.push_str(&format!("; last seq {seq}"));
         }
 
         *self = Stats {
             last_seq: self.last_seq,
             ..Stats::default()
         };
-        parts.join("; ")
+        summary
     }
 }
 
@@ -89,8 +89,8 @@ mod tests {
             let commit = Commit {
                 seq,
                 time: Timestamp::from_millisecond(time_ms).unwrap(),
-                operation: operation.into(),
-                collection: "app.bsky.feed.like".into(),
+                operation: operation.to_string(),
+                collection: "feed.like".to_string(),
             };
             stats.record_commit(commit, arrived);
         }
@@ -99,22 +99,19 @@ mod tests {
         stats.record_unknown();
 
         let summary = stats.take_summary(interval);
-        assert!(summary.contains("6 frames"), "{summary}");
-        assert!(
-            summary.contains("app.bsky.feed.like create 0.2/s"),
-            "{summary}"
+        assert_eq!(
+            summary,
+            "6 frames, 3 commits, 1 info, 1 malformed, 1 unknown; \
+            feed.like create 0.2/s; \
+            feed.like delete 0.1/s; \
+            lateness mean -20 ms, max -10 ms; \
+            last seq 3"
         );
-        assert!(
-            summary.contains("app.bsky.feed.like delete 0.1/s"),
-            "{summary}"
-        );
-        assert!(
-            summary.contains("lateness mean -20 ms, max -10 ms"),
-            "{summary}"
-        );
-
         let next = stats.take_summary(interval);
-        assert!(next.contains("0 frames"), "{next}");
-        assert!(next.contains("last seq 3"), "{next}");
+        assert_eq!(
+            next,
+            "0 frames, 0 commits, 0 info, 0 malformed, 0 unknown; \
+            last seq 3"
+        );
     }
 }
