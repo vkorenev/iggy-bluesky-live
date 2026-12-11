@@ -91,6 +91,7 @@ mod tests {
                 time: Timestamp::from_millisecond(time_ms).unwrap(),
                 operation: operation.to_string(),
                 collection: "feed.like".to_string(),
+                record: serde_json::Value::Null,
             };
             stats.record_commit(commit, arrived);
         }
