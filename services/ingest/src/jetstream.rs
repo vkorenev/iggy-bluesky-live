@@ -17,18 +17,9 @@ const SUBSCRIBE_PATH: &str = "/xrpc/network.bsky.jetstream.subscribeEvents";
 /// The WebSocket subprotocol Jetstream v2 offers. Optional, but it pins the framing.
 const SUBPROTOCOL: &str = "xrpc.v1.json";
 
-/// The collections we subscribe to: posts, likes and reposts.
-const COLLECTIONS: [&str; 3] = [
-    "app.bsky.feed.post",
-    "app.bsky.feed.like",
-    "app.bsky.feed.repost",
-];
+pub const LIKE_COLLECTION: &str = "app.bsky.feed.like";
 
-/// Builds the WebSocket handshake request: commits only, from [`COLLECTIONS`],
-/// offering the `xrpc.v1.json` subprotocol.
-///
-/// Jetstream takes one `collections` parameter per collection, not a
-/// comma-separated list.
+/// Builds the WebSocket handshake request for like commits.
 pub fn subscribe_request(base: &Url) -> anyhow::Result<Request> {
     let mut url = base.clone();
     url.set_path(SUBSCRIBE_PATH);
@@ -36,9 +27,7 @@ pub fn subscribe_request(base: &Url) -> anyhow::Result<Request> {
         let mut query = url.query_pairs_mut();
         query.clear();
         query.append_pair("kinds", "commit");
-        for collection in COLLECTIONS {
-            query.append_pair("collections", collection);
-        }
+        query.append_pair("collections", LIKE_COLLECTION);
     }
 
     let mut request = url
@@ -91,9 +80,12 @@ pub struct Commit {
     pub seq: u64,
     /// Event time: when Jetstream saw the commit.
     pub time: Timestamp,
-    /// `create`, `update` or `delete`. A plain string while it's only a label in the summary.
+    /// `create`, `update` or `delete`.
     pub operation: String,
     pub collection: String,
+    /// Deletes omit the record. Other collections can carry arbitrary record shapes.
+    #[serde(default)]
+    pub record: serde_json::Value,
 }
 
 pub fn parse_frame(text: &str) -> serde_json::Result<Frame> {
@@ -152,8 +144,7 @@ mod tests {
         assert_eq!(
             request.uri(),
             "wss://jetstream.example.com/xrpc/network.bsky.jetstream.subscribeEvents\
-             ?kinds=commit&collections=app.bsky.feed.post\
-             &collections=app.bsky.feed.like&collections=app.bsky.feed.repost"
+             ?kinds=commit&collections=app.bsky.feed.like"
         );
         assert_eq!(request.headers()["Sec-WebSocket-Protocol"], "xrpc.v1.json");
     }

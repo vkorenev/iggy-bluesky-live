@@ -3,6 +3,7 @@
 //! This is the first step of the ingest service: no Iggy yet, and no
 //! reconnect. When the connection drops, the process exits.
 
+mod engagement;
 mod jetstream;
 mod stats;
 
@@ -111,7 +112,13 @@ async fn run(args: &Args) -> anyhow::Result<()> {
 fn handle_frame(stats: &mut Stats, text: &str, arrived: Timestamp) -> anyhow::Result<()> {
     match jetstream::parse_frame(text) {
         Ok(Frame::Message { payload }) => match payload {
-            Payload::Commit(commit) => stats.record_commit(commit, arrived),
+            Payload::Commit(commit) => {
+                if let Some((key, engagement)) = engagement::from_commit(&commit) {
+                    debug!(key, post_uri = engagement.post_uri, event_time = %engagement.event_time,
+                        kind = engagement.kind, "accepted engagement");
+                }
+                stats.record_commit(commit, arrived);
+            }
             Payload::Info(info) => {
                 // An advisory such as FutureCursor: a resume didn't go as asked.
                 stats.record_info();
